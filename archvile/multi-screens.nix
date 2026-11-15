@@ -80,7 +80,7 @@
       modesetting.enable = true;
       powerManagement.enable = true;
       powerManagement.finegrained = false;
-      open = true;
+      open = false;
       nvidiaPersistenced = true;
       nvidiaSettings = true;
     };

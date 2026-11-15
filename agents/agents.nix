@@ -50,7 +50,7 @@ let
     shell = agent.shell;
     isNormalUser = true;
     createHome = true;
-    extraGroups = [ agentGroup ];
+    extraGroups = [ agentGroup agent.groups ];
   };
   freeClaudeCode = config.agents.freeClaudeCode;
 
@@ -94,6 +94,10 @@ let
           }" \
           --setenv=NO_PROXY="${noProxyHosts}" \
           --setenv=no_proxy="${noProxyHosts}" \
+          ${
+            lib.optionalString (agent.name == "claude-code")
+            "--property=BindPaths=${agent.home}/.${agent.name}-socks:/tmp/cc-socks"
+          } \
           ${
             if agent.useFreeClaudeCode then ''
               --setenv=ANTHROPIC_BASE_URL="http://${freeClaudeCode.host}:${
@@ -539,7 +543,7 @@ in {
     lib.nameValuePair agent.name (
       # Merge the result of mkAgentUser with the mandatory groups
       lib.recursiveUpdate (mkAgentUser { inherit agent; }) {
-        extraGroups = [ agentGroup ];
+        extraGroups = [ agentGroup ] ++ agent.groups;
       })) enabledAgents);
 
   # ════════════════════════════════════════════════

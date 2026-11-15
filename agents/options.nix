@@ -5,7 +5,7 @@ let
   mkClaudeCodeOptions = { instanceName, userName ? instanceName
     , description ? "Claude Code agent (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -27,6 +27,11 @@ let
         description =
           "Version/commit of Claude Code (e.g. '2.1.120' or '002de6e')";
         example = "2.1.120";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       skipApprovals = lib.mkOption {
         type = lib.types.bool;
@@ -143,7 +148,7 @@ let
   mkCodexOptions = { instanceName, userName ? instanceName
     , description ? "Codex agent (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -164,6 +169,11 @@ let
         default = null;
         description = "Version/commit of Codex (e.g. '0.125.0' or 'fc382be')";
         example = "0.125.0";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       skipApprovals = lib.mkOption {
         type = lib.types.bool;
@@ -280,7 +290,7 @@ let
   mkPiOptions = { instanceName, userName ? instanceName
     , description ? "Pi agent (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -301,6 +311,11 @@ let
         default = null;
         description = "Version/commit of PI (e.g. '0.70.2' or '422d139')";
         example = "0.70.2";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       skipApprovals = lib.mkOption {
         type = lib.types.bool;
@@ -417,7 +432,7 @@ let
   mkHermesOptions = { instanceName, # e.g. "hermes-pc", "hermes-personal"
     userName ? instanceName, description ? "Hermes agent (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , extraGroups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -439,6 +454,11 @@ let
         description =
           "Version/commit of hermes-agent to use for ${instanceName} (e.g. 'hermes/hermes-46839e2f' or 'v2026.4.23')";
         example = "v2026.4.23";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = extraGroups;
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -545,7 +565,7 @@ let
   mkDeepseekOptions = { instanceName, userName ? instanceName
     , description ? "Deepseek (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -567,6 +587,11 @@ let
         description =
           "Version/commit of deepseek harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -673,7 +698,7 @@ let
   mkJulesOptions = { instanceName, userName ? instanceName
     , description ? "Jules (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -695,6 +720,11 @@ let
         description =
           "Version/commit of jules harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       skipApprovals = lib.mkOption {
         type = lib.types.bool;
@@ -811,7 +841,7 @@ let
   mkGitclawOptions = { instanceName, userName ? instanceName
     , description ? "Gitclaw (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -833,6 +863,11 @@ let
         description =
           "Version/commit of gitclaw harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -939,7 +974,7 @@ let
   mkGrokOptions = { instanceName, userName ? instanceName
     , description ? "Grok (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -961,6 +996,11 @@ let
         description =
           "Version/commit of Grok harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1067,7 +1107,7 @@ let
   mkKimiCodeOptions = { instanceName, userName ? instanceName
     , description ? "KimiCode (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1089,6 +1129,11 @@ let
         description =
           "Version/commit of KimiCode harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1195,7 +1240,7 @@ let
   mkMinimaxCodeOptions = { instanceName, userName ? instanceName
     , description ? "MinimaxCode (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1217,6 +1262,11 @@ let
         description =
           "Version/commit of MinimaxCode harness to use for ${instanceName}";
         example = "0.7.6";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1323,7 +1373,7 @@ let
   mkOpencode2Options = { instanceName, userName ? instanceName
     , description ? "Opencode2 (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1345,6 +1395,11 @@ let
         description =
           "Version/commit of Opencode2 harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1451,7 +1506,7 @@ let
   mkQwenCodeOptions = { instanceName, userName ? instanceName
     , description ? "QwenCode (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1473,6 +1528,11 @@ let
         description =
           "Version/commit of QwenCode harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1579,7 +1639,7 @@ let
   mkMuseCodeOptions = { instanceName, userName ? instanceName
     , description ? "MuseCode (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1601,6 +1661,11 @@ let
         description =
           "Version/commit of MuseCode harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1707,7 +1772,7 @@ let
   mkZcodeOptions = { instanceName, userName ? instanceName
     , description ? "Zcode (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1729,6 +1794,11 @@ let
         description =
           "Version/commit of Zcode harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1835,7 +1905,7 @@ let
   mkJustEveryCodeOptions = { instanceName, userName ? instanceName
     , description ? "Just-Every Code (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1857,6 +1927,11 @@ let
         description =
           "Version/commit of Just-Every Code harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -1963,7 +2038,7 @@ let
   mkAgyOptions = { instanceName, userName ? instanceName
     , description ? "Agy (${instanceName})"
     , home ? "${cfg.workspaceBase}/${instanceName}", uid, environmentFiles ? [ ]
-    , }: {
+    , groups ? [ ] }: {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -1985,6 +2060,11 @@ let
         description =
           "Version/commit of Just-Every Code harness to use for ${instanceName}";
         example = "0.1.0-rc.7";
+      };
+      groups = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "Additional groups for ${instanceName}";
+        default = [ ];
       };
       useFreeClaudeCode = lib.mkOption {
         type = lib.types.bool;
@@ -2172,6 +2252,7 @@ in rec {
       userName = "hermes-pc";
       home = "${cfg.workspaceBase}/hermes-pc";
       uid = 5005;
+      extraGroups = [ "wheel" "adm" "docker" "systemd-journal" ];
     };
 
     hermesWork = mkHermesOptions {

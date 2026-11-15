@@ -12,6 +12,7 @@
           };
           sync = { enable = lib.mkForce false; };
         };
+        open = lib.mkForce false;
         datacenter.enable = lib.mkForce false;
       };
       boot.blacklistedKernelModules = lib.mkForce [
