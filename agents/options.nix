@@ -2403,6 +2403,8 @@ in rec {
           # ── OpenAI / ChatGPT / Codex ──
           "api.openai.com"
           "cdn.openai.com"
+          "auth.openai.com"
+          "openai.com"
           "chatgpt.com"
           "ab.chatgpt.com"
           "files.oaiusercontent.com"
