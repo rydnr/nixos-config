@@ -2471,7 +2471,7 @@ in rec {
           "slashdot.org"
           "box.sanleandro.me"
           "outlook.cloud.microsoft"
-
+          "nodejs.org"
         ];
         description = "API backends (always allowed, needed for LLM calls)";
       };
