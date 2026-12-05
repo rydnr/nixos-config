@@ -2386,7 +2386,6 @@ in rec {
           "downloads.claude.ai"
           "storage.googleapis.com"
           "bridge.claudeusercontent.com"
-          "raw.githubusercontent.com"
           "mcp-proxy.anthropic.com"
 
           # ── OpenRouter ──
@@ -2425,6 +2424,8 @@ in rec {
           "api.github.com"
           "githubusercontent.com"
           "codeload.github.com"
+          "raw.githubusercontent.com"
+          "objects.githubusercontent.com" # git LFS / releases
 
           # ── Google AI ──
           "generativelanguage.googleapis.com" # Gemini API
@@ -2439,10 +2440,6 @@ in rec {
           "daily-cloudcode-pa.googleapis.com" # agy
 
           # ── Common dependencies ──
-          "github.com" # git operations
-          "api.github.com" # GitHub API
-          "raw.githubusercontent.com" # raw file fetches
-          "objects.githubusercontent.com" # git LFS / releases
           "nixos.org" # nix run needs this
           "cache.nixos.org" # nix binary cache
           "channels.nixos.org"
