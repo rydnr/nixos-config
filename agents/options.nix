@@ -141,7 +141,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ nix ];
+        default = with pkgs; [ nix uv ];
       };
     };
 
@@ -283,7 +283,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ nix ];
+        default = with pkgs; [ nix uv ];
       };
     };
 
@@ -425,7 +425,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ nix ];
+        default = with pkgs; [ nix uv ];
       };
     };
 
@@ -558,7 +558,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -691,7 +691,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -834,7 +834,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -967,7 +967,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -1100,7 +1100,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -1233,7 +1233,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -1366,7 +1366,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -1499,7 +1499,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -1632,7 +1632,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -1765,7 +1765,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -1898,7 +1898,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -2031,7 +2031,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
@@ -2164,7 +2164,7 @@ let
       packages = lib.mkOption {
         type = lib.types.listOf lib.types.package;
         description = "Additional packages for ${instanceName}";
-        default = with pkgs; [ himalaya nix ];
+        default = with pkgs; [ himalaya nix uv ];
       };
     };
 
