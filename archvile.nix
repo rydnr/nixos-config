@@ -41,6 +41,7 @@
     ./archvile/private/power.nix
     ./archvile/private/users.nix
     ./archvile/private/agents.nix
+    ./archvile/private/services/cron.nix
     ./archvile/private/services/docker.nix
     #    ./archvile/private/services/kubernetes.nix
     #    ./archvile/private/services/raw-kubernetes-ca.nix
@@ -52,6 +53,7 @@
     #    ./archvile/private/services/raw-kubelet-certificate.nix
     #    ./archvile/private/services/raw-kubelet.nix
     ./archvile/private/services/openvpn.nix
+    ./archvile/private/services/postfix.nix
     ./archvile/private/services/wireguard.nix
     ./archvile/private/services/xserver/common.nix
     #    ./archvile/private/services/xserver/xmonad.nix
@@ -167,7 +169,7 @@
       # Populated by https://hercules-ci.com/github/SomeoneSerge/nixpkgs-cuda-ci.
       # This lets one skip building e.g. the CUDA-enabled openmpi.
       # TODO: Replace once nix-community obtains an official one.
-#      "https://cuda-maintainers.cachix.org"
+      #      "https://cuda-maintainers.cachix.org"
     ];
 
     trusted-public-keys = [

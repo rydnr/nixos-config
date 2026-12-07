@@ -9,16 +9,47 @@ let
   domainRegex = builtins.concatStringsSep "|"
     (map (d: builtins.replaceStrings [ "." ] [ "\\." ] d) allowedDomains);
   proxyUrl = "http://127.0.0.1:${toString config.agents.proxy.port}";
+  # VPN interface agents may use directly (bypassing Squid), or null if this
+  # host doesn't declare one.
+  vpnIface = let
+    ifName = "wg0";
+    viaWireguard = config.networking.wireguard.interfaces ? ${ifName};
+    viaWgQuick = config.networking.wg-quick.interfaces ? ${ifName};
+    viaNetworkd = lib.any (nd: (nd.netdevConfig.Name or null) == ifName)
+      (lib.attrValues config.systemd.network.netdevs);
+  in if viaWireguard || viaWgQuick || viaNetworkd then ifName else null;
 
   # Direct TCP destinations agents may reach WITHOUT the Squid proxy.
   # Squid only carries HTTP/HTTPS; MongoDB, SSH, etc. speak their own wire
   # protocol and would otherwise hit the per-uid iptables REJECT below.
   # Keep this list narrow: one host + one port per entry.
-  directTcpAllow = [{
-    host = "85.10.206.214";
-    port = 23;
-    comment = "Gitlab SSH";
-  }];
+  directTcpAllow = [
+    {
+      host = "85.10.206.214";
+      port = 23;
+      comment = "Gitlab SSH";
+    }
+    {
+      host = "164.92.172.13";
+      port = 993;
+      comment = "imaps to box.sanleandro.me";
+    }
+    {
+      host = "164.92.172.13";
+      port = 587;
+      comment = "smtp to box.sanleandro.me";
+    }
+    {
+      host = "164.92.172.13";
+      port = 4190;
+      comment = "sieve to box.sanleandro.me";
+    }
+    {
+      host = "64.250.22.76";
+      port = 22;
+      comment = "SFTP to ftp.tommy.com";
+    }
+  ];
   noProxyHosts = lib.concatStringsSep "," ([ "localhost" "127.0.0.1" ]
     ++ map (r: r.host)
     (lib.filter (r: builtins.elem r.port [ 80 443 ]) directTcpAllow));
@@ -206,7 +237,10 @@ let
   mkAgentAllowRules = agent: ''
     # Allow loopback to communicate with the Squid proxy
     iptables -I OUTPUT -m owner --uid-owner ${agent.name} -o lo -j ACCEPT
-
+    ${lib.optionalString (vpnIface != null) ''
+      # VPN-only services
+      iptables -I OUTPUT -m owner --uid-owner ${agent.name} -o ${vpnIface} -j ACCEPT
+    ''}
     # Allow external DNS lookups
     iptables -I OUTPUT -m owner --uid-owner ${agent.name} -p udp --dport 53 -j ACCEPT
     iptables -I OUTPUT -m owner --uid-owner ${agent.name} -p tcp --dport 53 -j ACCEPT
@@ -354,157 +388,191 @@ let
 
   # Restricted git wrapper for agents
   restrictedGit = pkgs.writeShellScriptBin "git" ''
-        set -euo pipefail
-        REAL_GIT="${pkgs.git}/bin/git"
-        WORKSPACE="${sharedWorkspace}"
+    #!${pkgs.bash}/bin/bash
+    set -euo pipefail
+    REAL_GIT="${pkgs.git}/bin/git"
+    WORKSPACE="${sharedWorkspace}"
 
-        blocked() { echo "BLOCKED: $1" >&2; exit 1; }
+    blocked() { echo "BLOCKED: $1" >&2; exit 1; }
 
-        # Config keys that run programs, redefine commands, or widen what git may touch.
-        # Refused on -c, --config-env and 'git config'. Section and key names are lowercased by git.
-        deny_key() {
-          case "''${1,,}" in
-            alias.*|include.*|includeif.*|safe.*|core.sparsecheckout*|core.bare|core.hookspath|\
-            core.sshcommand|core.gitproxy|core.pager|core.editor|core.askpass|core.fsmonitor|\
-            core.alternaterefscommand|credential.*|diff.external|diff.*.command|diff.*.textconv|\
-            difftool.*|mergetool.*|merge.*.driver|filter.*|gpg.*|sequence.editor|uploadpack.*|\
-            receive.*|url.*|http.*|remote.*.proxy|remote.*.uploadpack|remote.*.receivepack|protocol.*)
-              return 0 ;;
-          esac
-          return 1
-        }
+    # Config keys that run programs, redefine commands, or widen what git may touch.
+    # Refused on -c, --config-env and 'git config'. Section and key names are lowercased by git.
+    deny_key() {
+      case "''${1,,}" in
+        alias.*|include.*|includeif.*|safe.*|core.sparsecheckout*|core.bare|core.hookspath|\
+        core.sshcommand|core.gitproxy|core.pager|core.editor|core.askpass|core.fsmonitor|\
+        core.alternaterefscommand|credential.*|diff.external|diff.*.command|diff.*.textconv|\
+        difftool.*|mergetool.*|merge.*.driver|filter.*|gpg.*|sequence.editor|uploadpack.*|\
+        receive.*|url.*|http.*|remote.*.proxy|remote.*.uploadpack|remote.*.receivepack|protocol.*)
+          return 0 ;;
+      esac
+      return 1
+    }
 
-        # A worktree path must resolve inside the workspace and outside the canonical clones.
-        check_path() {
-          local p="$1" abs
-          case "$p" in /*) abs="$(realpath -m -- "$p")" ;; *) abs="$(realpath -m -- "''${CDIR:-.}/$p")" ;; esac
-          case "$abs" in
-            "$WORKSPACE"/.canonical/*) blocked "worktrees may not be created inside .canonical ($abs)" ;;
-            "$WORKSPACE"/*) ;;
-            *) blocked "worktree path outside the workspace: $abs" ;;
-          esac
-        }
+    # Denied keys that -c may still set to a value that switches the feature off, tightens it,
+    # or runs a fixed harmless command. These are the values Claude Code passes on its own git
+    # calls. Key names are compared lowercased; values are compared exactly.
+    safe_override() {
+      [[ "$1" == *=* ]] || return 1
+      local k="''${1%%=*}" v="''${1#*=}"
+      # Claude Code's own fixed command: it only lists ref object IDs.
+      local cc_alt_refs='f() { git --git-dir="$1" for-each-ref --format='"'"'%(objectname)'"'"'; }; f'
+      [ "''${k,,}" = core.alternaterefscommand ] && [ "$v" = "$cc_alt_refs" ] && return 0
+      case "''${k,,}=$v" in
+        core.fsmonitor=|core.fsmonitor=false|core.fsmonitor=no|core.fsmonitor=off|core.fsmonitor=0|\
+        core.askpass=|core.hookspath=/dev/null|core.alternaterefscommand=:|\
+        core.editor=true|core.pager=cat|\
+        "core.sshcommand=ssh -o BatchMode=yes -o StrictHostKeyChecking=yes"|\
+        credential.helper=|credential.interactive=false|gpg.ssh.defaultkeycommand=|\
+        http.extraheader=|http.savecookies=false|\
+        protocol.*.allow=never|safe.barerepository=explicit)
+          return 0 ;;
+      esac
+      return 1
+    }
 
-        # Environment that would bypass the rules below; the ssh config in ~/.ssh covers GIT_SSH_COMMAND.
-        unset GIT_DIR GIT_WORK_TREE GIT_EXEC_PATH GIT_SSH GIT_SSH_COMMAND GIT_EDITOR GIT_SEQUENCE_EDITOR \
-              GIT_PAGER GIT_ASKPASS GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GIT_ALTERNATE_OBJECT_DIRECTORIES \
-              GIT_OBJECT_DIRECTORY GIT_NAMESPACE GIT_PROXY_COMMAND GIT_EXTERNAL_DIFF GIT_CONFIG_COUNT
-        for v in "''${!GIT_CONFIG_@}"; do unset "$v"; done
-        export GIT_CONFIG_GLOBAL="${agentGitConfig}"
+    # A worktree path must resolve inside the workspace and outside the canonical clones.
+    check_path() {
+      local p="$1" abs
+      case "$p" in /*) abs="$(realpath -m -- "$p")" ;; *) abs="$(realpath -m -- "''${CDIR:-.}/$p")" ;; esac
+      case "$abs" in
+        "$WORKSPACE"/.canonical/*) blocked "worktrees may not be created inside .canonical ($abs)" ;;
+        "$WORKSPACE"/*) ;;
+        *) blocked "worktree path outside the workspace: $abs" ;;
+      esac
+    }
+
+    # Environment that would bypass the rules below; the ssh config in ~/.ssh covers GIT_SSH_COMMAND.
+    unset GIT_DIR GIT_WORK_TREE GIT_EXEC_PATH GIT_SSH GIT_SSH_COMMAND GIT_EDITOR GIT_SEQUENCE_EDITOR \
+          GIT_PAGER GIT_ASKPASS GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GIT_ALTERNATE_OBJECT_DIRECTORIES \
+          GIT_OBJECT_DIRECTORY GIT_NAMESPACE GIT_PROXY_COMMAND GIT_EXTERNAL_DIFF GIT_CONFIG_COUNT
+    for v in "''${!GIT_CONFIG_@}"; do unset "$v"; done
+    export GIT_CONFIG_GLOBAL="${agentGitConfig}"
 
     # ── Global options, parsed as git parses them ──
-        CDIR=""; CMD=""; GLOBAL=(); ARGS=(); CONFIG_CHECKS=()
-        while [ $# -gt 0 ]; do
-          case "$1" in
-            -C)
-              [ $# -ge 2 ] || blocked "'-C' needs a path"
-              CDIR="$2"; GLOBAL+=("$1" "$2"); shift 2 ;;
-            -c|--config-env)
-              [ $# -ge 2 ] || blocked "'$1' needs an argument"
-              key="''${2%%=*}"
-              CONFIG_CHECKS+=("$1|$key")
-              GLOBAL+=("$1" "$2"); shift 2 ;;
-            --config-env=*)
-              key="''${1#--config-env=}"; key="''${key%%=*}"
-              CONFIG_CHECKS+=("''${1%%=*}|$key")
-              GLOBAL+=("$1"); shift ;;
-            --exec-path|--exec-path=*|--git-dir|--git-dir=*|--work-tree|--work-tree=*|--bare|\
-            --namespace|--namespace=*|--super-prefix=*|--attr-source=*)
-              blocked "'$1' is not allowed in the agent sandbox" ;;
-            --version|--help|-h|--html-path|--man-path|--info-path|--list-cmds=*)
-              exec "$REAL_GIT" "$@" ;;
-            -p|--paginate|-P|--no-pager|--no-replace-objects|--no-lazy-fetch|--no-optional-locks|\
-            --no-advice|--literal-pathspecs|--glob-pathspecs|--noglob-pathspecs|--icase-pathspecs)
-              GLOBAL+=("$1"); shift ;;
-            -*) blocked "unknown global option '$1'" ;;
-            *)  CMD="$1"; shift; ARGS=("$@"); break ;;
+    CDIR=""; CMD=""; GLOBAL=(); ARGS=(); CONFIG_CHECKS=()
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -C)
+          [ $# -ge 2 ] || blocked "'-C' needs a path"
+          CDIR="$2"; GLOBAL+=("$1" "$2"); shift 2 ;;
+       -c|--config-env)
+          [ $# -ge 2 ] || blocked "'$1' needs an argument"
+          key="''${2%%=*}"
+          CONFIG_CHECKS+=("$1|$key")
+          GLOBAL+=("$1" "$2"); shift 2 ;;
+        --config-env=*)
+          key="''${1#--config-env=}"; key="''${key%%=*}"
+          deny_key "$key" && blocked "'--config-env=$key' is not allowed"
+          GLOBAL+=("$1"); shift ;;
+        --exec-path|--exec-path=*|--git-dir|--git-dir=*|--work-tree|--work-tree=*|--bare|\
+        --namespace|--namespace=*|--super-prefix=*|--attr-source=*)
+          blocked "'$1' is not allowed in the agent sandbox" ;;
+        --version|--help|-h|--html-path|--man-path|--info-path|--list-cmds=*)
+          exec "$REAL_GIT" "$@" ;;
+        -p|--paginate|-P|--no-pager|--no-replace-objects|--no-lazy-fetch|--no-optional-locks|\
+        --no-advice|--literal-pathspecs|--glob-pathspecs|--noglob-pathspecs|--icase-pathspecs)
+          GLOBAL+=("$1"); shift ;;
+        -*) blocked "unknown global option '$1'" ;;
+        *)  CMD="$1"; shift; ARGS=("$@"); break ;;
+      esac
+    done
+    [ -n "$CMD" ] || exec "$REAL_GIT" "''${GLOBAL[@]}"
+
+    for entry in "''${CONFIG_CHECKS[@]}"; do
+      flag="''${entry%%|*}"
+      key="''${entry#*|}"
+      if [ "''${key,,}" = "safe.barerepository" ] && [ "$CMD" = "clone" ]; then
+        continue
+      fi
+      deny_key "$key" && blocked "'$flag $key' is not allowed"
+    done
+
+    # ── Subcommands ──
+    case "$CMD" in
+      worktree)
+        SUB="''${ARGS[0]:-}"
+        POS=()
+        i=1
+        while [ $i -lt "''${#ARGS[@]}" ]; do
+          a="''${ARGS[$i]}"
+          case "$a" in
+            -b|-B|--reason) i=$((i + 2)); continue ;;
+            --) i=$((i + 1)); POS+=("''${ARGS[@]:$i}"); break ;;
+            -*) i=$((i + 1)); continue ;;
           esac
         done
-        [ -n "$CMD" ] || exec "$REAL_GIT" "''${GLOBAL[@]}"
+        case "$SUB" in
+          list|prune|lock|unlock) ;;
+          add)    [ "''${#POS[@]}" -ge 1 ] && check_path "''${POS[0]}" ;;
+          remove) [ "''${#POS[@]}" -ge 1 ] && case "''${POS[0]}" in */*) check_path "''${POS[0]}" ;; esac ;;
+          move)   [ "''${#POS[@]}" -ge 1 ] && case "''${POS[0]}" in */*) check_path "''${POS[0]}" ;; esac
+                  [ "''${#POS[@]}" -ge 2 ] && check_path "''${POS[1]}" ;;
+          *) blocked "'git worktree $SUB' is not allowed" ;;
+        esac ;;
 
-        for entry in "''${CONFIG_CHECKS[@]}"; do
-          flag="''${entry%%|*}"
-          key="''${entry#*|}"
-          if [ "''${key,,}" = "safe.barerepository" ] && [ "$CMD" = "clone" ]; then
-            continue
-          fi
-          deny_key "$key" && blocked "'$flag $key' is not allowed"
-        done
-
-        # ── Subcommands ──
-        case "$CMD" in
-          worktree)
-            SUB="''${ARGS[0]:-}"
-            POS=()
-            i=1
-            while [ $i -lt "''${#ARGS[@]}" ]; do
-              a="''${ARGS[$i]}"
-              case "$a" in
-                -b|-B|--reason) i=$((i + 2)); continue ;;
-                --) i=$((i + 1)); POS+=("''${ARGS[@]:$i}"); break ;;
-                -*) i=$((i + 1)); continue ;;
-              esac
-              POS+=("$a"); i=$((i + 1))
-            done
-            case "$SUB" in
-              list|prune|lock|unlock) ;;
-              add)    [ "''${#POS[@]}" -ge 1 ] && check_path "''${POS[0]}" ;;
-              remove) [ "''${#POS[@]}" -ge 1 ] && case "''${POS[0]}" in */*) check_path "''${POS[0]}" ;; esac ;;
-              move)   [ "''${#POS[@]}" -ge 1 ] && case "''${POS[0]}" in */*) check_path "''${POS[0]}" ;; esac
-                      [ "''${#POS[@]}" -ge 2 ] && check_path "''${POS[1]}" ;;
-              *) blocked "'git worktree $SUB' is not allowed" ;;
+      sparse-checkout)
+        case "''${ARGS[0]:-}" in
+          list) ;;
+          # Claude Code narrows plugin clones with 'sparse-checkout set --cone -- <paths>'.
+          set)
+            case "$(realpath -m -- "''${"CDIR:-."}")/" in
+              "$WORKSPACE"/.canonical/*) blocked "'git sparse-checkout set' is not allowed inside .canonical" ;;
             esac ;;
-
-          sparse-checkout)
-            [ "''${ARGS[0]:-}" = list ] || blocked "only 'git sparse-checkout list' is permitted" ;;
-
-          config)
-            for a in "''${ARGS[@]}"; do
-              case "$a" in
-                --get|--get-all|--get-regexp|--list|-l|--show-origin|--show-scope) exec "$REAL_GIT" "''${GLOBAL[@]}" "$CMD" "''${ARGS[@]}" ;;
-                --file|-f|--file=*|--system|--blob|--blob=*|--edit|-e)
-                  blocked "'git config $a' is not allowed" ;;
-                -*) continue ;;
-              esac
-              deny_key "$a" && blocked "cannot touch '$a'"
-            done ;;
-
-          log)
-            for a in "''${ARGS[@]}"; do
-              case "$a" in -p|--patch|-u|--diff|--cc|--combined)
-                blocked "'git log' with diff output is not allowed; use --oneline or --stat" ;;
-              esac
-            done ;;
-
-          diff)
-            for a in "''${ARGS[@]}"; do
-              [ "$a" = --no-index ] && blocked "'git diff --no-index' is not allowed"
-            done ;;
-
-          checkout)
-            for a in "''${ARGS[@]}"; do
-              [ "$a" = -- ] && blocked "'git checkout -- <path>' is not allowed; use 'git restore'"
-            done ;;
-
-          clean)
-            for a in "''${ARGS[@]}"; do
-              case "$a" in -x|-X|--force) blocked "'git clean $a' is not allowed" ;; esac
-            done ;;
-
-          ls-files)
-            for a in "''${ARGS[@]}"; do
-              case "$a" in --deleted|--others|--ignored|--exclude-standard)
-                blocked "'git ls-files $a' is not allowed" ;;
-              esac
-            done ;;
-
-          remote)
-            case "''${ARGS[0]:-}" in show|-v|--verbose|"") ;; *)
-              blocked "only 'git remote show' and 'git remote -v' are permitted" ;;
+          add)
+            case "$(realpath -m -- "''${"CDIR:-."}")/" in
+              "$WORKSPACE"/.canonical/*) blocked "'git sparse-checkout add' is not allowed inside .canonical" ;;
             esac ;;
-        esac
+          *) blocked "only 'git sparse-checkout list', 'add' and 'set' are permitted" ;;
+        esac ;;
 
-        exec "$REAL_GIT" "''${GLOBAL[@]}" "$CMD" "''${ARGS[@]}"
+      config)
+        for a in "''${ARGS[@]}"; do
+          case "$a" in
+            --get|--get-all|--get-regexp|--list|-l|--show-origin|--show-scope) exec "$REAL_GIT" "''${GLOBAL[@]}" "$CMD" "''${ARGS[@]}" ;;
+            --file|-f|--file=*|--system|--blob|--blob=*|--edit|-e)
+              blocked "'git config $a' is not allowed" ;;
+            -*) continue ;;
+          esac
+          deny_key "$a" && blocked "cannot touch '$a'"
+        done ;;
+
+      log)
+        for a in "''${ARGS[@]}"; do
+          case "$a" in -p|--patch|-u|--diff|--cc|--combined)
+            blocked "'git log' with diff output is not allowed; use --oneline or --stat" ;;
+          esac
+        done ;;
+
+      diff)
+        for a in "''${ARGS[@]}"; do
+          [ "$a" = --no-index ] && blocked "'git diff --no-index' is not allowed"
+        done ;;
+
+      checkout)
+        for a in "''${ARGS[@]}"; do
+          [ "$a" = -- ] && blocked "'git checkout -- <path>' is not allowed; use 'git restore'"
+        done ;;
+
+      clean)
+        for a in "''${ARGS[@]}"; do
+          case "$a" in -x|-X|--force) blocked "'git clean $a' is not allowed" ;; esac
+        done ;;
+
+      ls-files)
+        for a in "''${ARGS[@]}"; do
+          case "$a" in --deleted|--others|--ignored|--exclude-standard)
+            blocked "'git ls-files $a' is not allowed" ;;
+          esac
+        done ;;
+
+      remote)
+        case "''${ARGS[0]:-}" in show|-v|--verbose|"") ;; *)
+          blocked "only 'git remote show' and 'git remote -v' are permitted" ;;
+        esac ;;
+    esac
+
+    exec "$REAL_GIT" "''${GLOBAL[@]}" "$CMD" "''${ARGS[@]}"
   '';
 
   agentKnownHosts = agent:

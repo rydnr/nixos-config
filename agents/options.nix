@@ -121,7 +121,7 @@ let
       memoryMax = lib.mkOption {
         type = lib.types.str;
         description = "The max memory for ${instanceName}";
-        default = "4G";
+        default = "8G";
       };
       cpuQuota = lib.mkOption {
         type = lib.types.str;
@@ -2376,6 +2376,7 @@ in rec {
           "ran01.dmix.io"
           "grafana.dmix.io"
           "colordigital.atlassian.net"
+          "www.united-domains.de"
 
           # ── Claude Code (Anthropic) ──
           "api.anthropic.com"
@@ -2418,6 +2419,10 @@ in rec {
 
           # ── npm (needed for codex/node tools) ──
           "registry.npmjs.org"
+
+          # ── PyPi --
+          "pypi.org"
+          "files.pythonhosted.org"
 
           # ── GitHub (git + API + downloads) ──
           "github.com"
@@ -2463,6 +2468,14 @@ in rec {
           # -- MCPs --
           "espectro.dev"
           "cdn.playwright.dev"
+          "semgrep.dev"
+
+          # -- huggingface --
+          "huggingface.co"
+          "us.aws.cdn.hf.co"
+          "cas-server.xethub.hf.co"
+          "xethub.hf.co"
+          "hf.co"
 
           # -- webs I visit --
           "meneame.net"
